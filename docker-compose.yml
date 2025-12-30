@@ -1,0 +1,13 @@
+version: "3.9"
+
+services:
+  fastapi:
+    build: .
+    ports:
+      - "8081:8081" # optional, maps FastAPI to host
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
