@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 from pathlib import Path
 
@@ -9,8 +10,9 @@ import jsonschema
 import pytest
 
 from resume_ocr.cli.main import main
-from resume_ocr.core import image_processor
 from resume_ocr.core.exceptions import ExitCode
+
+cli_main_mod = importlib.import_module("resume_ocr.cli.main")
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "extraction_result.schema.json"
 
@@ -81,7 +83,7 @@ def test_cli_doctor_reports_missing_tesseract(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr(image_processor, "find_tesseract_cmd", lambda: None)
+    monkeypatch.setattr(cli_main_mod, "find_tesseract_cmd", lambda: None)
     code = main(["doctor"])
     assert code == int(ExitCode.DEPENDENCY_ERROR)
     diag = json.loads(capsys.readouterr().out)
