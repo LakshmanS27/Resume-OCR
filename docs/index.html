@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Resume-OCR — Universal AI Agent Skill for Scanned PDF &amp; Resume Extraction</title>
+    <meta
+      name="description"
+      content="Local-first, privacy-preserving PDF & scanned-resume OCR skill using 300 DPI Tesseract OCR, structured JSON contracts, and MCP for Claude Code, Codex, Antigravity, and Cursor."
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="#top">
+          <span class="brand-badge">OCR</span>
+          <span>Resume-OCR</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="#architecture">Architecture</a>
+          <a href="#agents">Agents</a>
+          <a href="#contract">JSON Contract</a>
+          <a href="#security">Security</a>
+        </nav>
+        <a
+          class="btn btn-secondary"
+          href="https://github.com/LakshmanS27/Resume-OCR"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub Repo
+        </a>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <div class="pill">
+              <span class="pill-dot"></span>
+              <span>MIT Open Source · 100% Local &amp; Offline · v0.2.0</span>
+            </div>
+            <h1>
+              Turn scanned PDFs &amp; resumes into
+              <span class="gradient-text">structured agent data</span>
+            </h1>
+            <p class="hero-sub">
+              Resume-OCR pairs 300 DPI PDF rasterization and Tesseract OCR with a deterministic CLI,
+              validated JSON Schema, optional MCP server, and native <code>SKILL.md</code> bundles
+              for Claude Code, Codex, Antigravity, and Cursor—without sending PII to cloud APIs.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#quickstart">Quick Start</a>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/LakshmanS27/Resume-OCR/blob/main/skills/resume-ocr/SKILL.md"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Read SKILL.md
+              </a>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/LakshmanS27/Resume-OCR/pkgs/container/resume-ocr"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GHCR Docker Image
+              </a>
+            </div>
+            <div class="hero-metrics">
+              <span><strong>Zero API Keys</strong> required</span>
+              <span><strong>47/47</strong> automated tests passing</span>
+              <span><strong>3 Modes:</strong> <code>ocr</code> · <code>auto</code> · <code>text</code></span>
+            </div>
+          </div>
+
+          <div class="panel" id="quickstart" data-tab-group>
+            <div class="panel-header">
+              <div class="tabs" role="tablist" aria-label="Quick start methods">
+                <button class="tab-btn active" data-tab="uvx" type="button">uvx (Zero Clone)</button>
+                <button class="tab-btn" data-tab="docker" type="button">Docker (GHCR)</button>
+                <button class="tab-btn" data-tab="mcp" type="button">MCP Server</button>
+                <button class="tab-btn" data-tab="skill" type="button">Skill Install</button>
+              </div>
+              <button class="copy-btn" data-copy-target="quickstart" type="button">Copy</button>
+            </div>
+            <pre data-pane="uvx"><code># Check local Tesseract &amp; rasterizer readiness
+uvx --from git+https://github.com/LakshmanS27/Resume-OCR.git resume-ocr doctor
+
+# Extract scanned resume at 300 DPI into structured JSON
+uvx --from git+https://github.com/LakshmanS27/Resume-OCR.git resume-ocr extract \
+  --input "./resume.pdf" \
+  --output "./output" \
+  --mode auto \
+  --format json</code></pre>
+            <pre class="code-hidden" data-pane="docker"><code># Zero local dependencies — Python 3.12 + Tesseract + Poppler preinstalled
+docker run --rm -v "$PWD:/work" -w /work \
+  ghcr.io/lakshmans27/resume-ocr:latest \
+  resume-ocr extract --input "/work/resume.pdf" --output "/work/output"</code></pre>
+            <pre class="code-hidden" data-pane="mcp"><code># Start optional MCP stdio server exposing extract_pdf_text
+uvx --from "git+https://github.com/LakshmanS27/Resume-OCR.git[mcp]" resume-ocr-mcp
+
+# Tools exposed:
+# - extract_pdf_text(pdf_path, dpi=300, language="eng", output_format="json", page_range=None, mode="ocr")
+# - check_ocr_environment(language="eng")</code></pre>
+            <pre class="code-hidden" data-pane="skill"><code># Clone and install into your AI coding agent
+git clone https://github.com/LakshmanS27/Resume-OCR.git
+cp -r Resume-OCR/skills/resume-ocr ~/.claude/skills/resume-ocr   # Claude Code
+cp -r Resume-OCR/skills/resume-ocr ~/.codex/skills/resume-ocr    # Codex CLI
+cp -r Resume-OCR/skills/resume-ocr ~/.cursor/skills/resume-ocr   # Cursor
+cp -r Resume-OCR/skills/resume-ocr ~/.gemini/config/skills/resume-ocr # Antigravity</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-head">
+            <h2>Agent-Agnostic Architecture</h2>
+            <p>
+              The OCR core is completely decoupled from AI agent adapters so every platform invokes
+              the exact same validated extraction pipeline.
+            </p>
+          </div>
+          <div class="pipeline">
+            <div class="stage">
+              <div class="stage-num">01 · VALIDATE</div>
+              <h3>PDF Security Gate</h3>
+              <p>
+                Verifies <code>.pdf</code> extension, <code>%PDF-</code> magic bytes, file size
+                (25 MB cap), page count (50 cap), and rejects encrypted or corrupt PDFs.
+              </p>
+            </div>
+            <div class="stage">
+              <div class="stage-num">02 · RASTERIZE</div>
+              <h3>300 DPI Streaming</h3>
+              <p>
+                Streams one page at a time via Poppler (<code>pdf2image</code>) with automatic
+                cross-platform fallback to <code>pypdfium2</code>, or reads native digital text in
+                <code>--mode auto</code>.
+              </p>
+            </div>
+            <div class="stage">
+              <div class="stage-num">03 · EXTRACT</div>
+              <h3>Tesseract + Pillow</h3>
+              <p>
+                Applies grayscale, autocontrast, and sharpening preprocessing, verifies language
+                packs upfront, and runs Tesseract LSTM (<code>--oem 3</code>) with timeouts.
+              </p>
+            </div>
+            <div class="stage">
+              <div class="stage-num">04 · DELIVER</div>
+              <h3>Structured Output</h3>
+              <p>
+                Cleans whitespace, validates against <code>extraction_result.schema.json</code>, and
+                writes JSON, Markdown, or TXT atomically with deterministic exit codes.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="agents">
+        <div class="container">
+          <div class="section-head">
+            <h2>Works Across AI Agent Platforms</h2>
+            <p>
+              Built around the open Agent Skills (<code>SKILL.md</code>) specification plus native
+              rules, MCP configs, and generic tool schemas.
+            </p>
+          </div>
+          <div class="grid-3">
+            <article class="card">
+              <span class="card-tag">Native Skill + MCP</span>
+              <h3>Claude Code</h3>
+              <p>
+                Install into <code>.claude/skills/resume-ocr/</code> (or global
+                <code>~/.claude/skills/</code>) and optionally wire <code>.mcp.json</code>.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag">Native Skill</span>
+              <h3>OpenAI Codex CLI</h3>
+              <p>
+                Auto-discovered from <code>.agents/skills/resume-ocr/</code> in this repository or
+                copied to <code>.codex/skills/</code>.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag">Skill + Plugin + MCP</span>
+              <h3>Google Antigravity</h3>
+              <p>
+                Discovered natively via <code>.agents/skills/resume-ocr/</code> with ready-to-use
+                <code>plugin.json</code> and <code>mcp_config.json</code>.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag">Skill + .mdc Rule</span>
+              <h3>Cursor IDE</h3>
+              <p>
+                Combines <code>.cursor/skills/resume-ocr/</code> with a dynamic
+                <code>resume-ocr.mdc</code> rule (<code>alwaysApply: false</code>).
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag">Stdio Protocol</span>
+              <h3>MCP Servers</h3>
+              <p>
+                Exposes <code>extract_pdf_text</code> and <code>check_ocr_environment</code> over
+                standard MCP <code>stdio</code> transport via <code>resume-ocr-mcp</code>.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag">CLI / Docker / HTTP</span>
+              <h3>Gemini &amp; Generic Agents</h3>
+              <p>
+                Invoke via shell CLI, <code>tool_definition.json</code>, GHCR Docker container, or
+                the FastAPI <code>/extract-resume/structured</code> endpoint.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="contract">
+        <div class="container">
+          <div class="section-head">
+            <h2>Deterministic JSON Contract &amp; Exit Codes</h2>
+            <p>
+              Agents always receive structured output on <code>stdout</code>—even on invalid inputs,
+              missing dependencies, or partial page failures.
+            </p>
+          </div>
+          <div class="contract-grid">
+            <div class="panel" id="contract-panel" data-tab-group>
+              <div class="panel-header">
+                <div class="tabs">
+                  <button class="tab-btn active" data-tab="success" type="button">Success JSON</button>
+                  <button class="tab-btn" data-tab="partial" type="button">Partial Failure</button>
+                </div>
+                <button class="copy-btn" data-copy-target="contract-panel" type="button">Copy</button>
+              </div>
+              <pre data-pane="success"><code>{
+  "status": "success",
+  "input_file": "sample_resume.pdf",
+  "total_pages": 2,
+  "processed_pages": 2,
+  "output_format": "json",
+  "mode": "ocr",
+  "dpi": 300,
+  "language": "eng",
+  "extracted_text": [
+    {
+      "page": 1,
+      "text": "JANE DOE\nSenior Software Engineer...",
+      "method": "ocr",
+      "char_count": 1420
+    }
+  ],
+  "output_files": ["./output/sample_resume.json"],
+  "errors": []
+}</code></pre>
+              <pre class="code-hidden" data-pane="partial"><code>{
+  "status": "partial_success",
+  "input_file": "scanned_cv.pdf",
+  "total_pages": 2,
+  "processed_pages": 1,
+  "output_format": "json",
+  "extracted_text": [
+    {
+      "page": 1,
+      "text": "Page 1 extracted cleanly",
+      "method": "ocr",
+      "char_count": 24
+    }
+  ],
+  "errors": [
+    {
+      "page": 2,
+      "code": "OCR_TIMEOUT",
+      "message": "Tesseract OCR exceeded timeout of 30s."
+    }
+  ]
+}</code></pre>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <span style="font-weight: 600; font-size: 0.88rem;">CLI Exit Codes</span>
+              </div>
+              <table class="exit-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Status</th>
+                    <th>Condition</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="exit-code">0</td>
+                    <td><code>success</code></td>
+                    <td>All selected pages extracted</td>
+                  </tr>
+                  <tr>
+                    <td class="exit-code">2</td>
+                    <td><code>invalid_input</code></td>
+                    <td>Missing/non-PDF, range, or overwrite block</td>
+                  </tr>
+                  <tr>
+                    <td class="exit-code">3</td>
+                    <td><code>partial_success</code></td>
+                    <td>Some pages succeeded, others failed</td>
+                  </tr>
+                  <tr>
+                    <td class="exit-code">4</td>
+                    <td><code>dependency_error</code></td>
+                    <td>Tesseract, lang pack, or rasterizer missing</td>
+                  </tr>
+                  <tr>
+                    <td class="exit-code">5</td>
+                    <td><code>processing_error</code></td>
+                    <td>Encrypted, corrupt, empty PDF, or timeout</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="security">
+        <div class="container">
+          <div class="section-head">
+            <h2>Security &amp; Privacy by Default</h2>
+            <p>
+              Resumes contain sensitive personal data and untrusted document structures. Every layer
+              enforces strict isolation.
+            </p>
+          </div>
+          <div class="grid-3">
+            <article class="card">
+              <h3>Untrusted PDF Bounds</h3>
+              <p>
+                Validates <code>%PDF-</code> magic bytes, caps file size and page count, guards
+                against image decompression bombs, and enforces per-page OCR timeouts.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Zero Shell Injection &amp; Safe Paths</h3>
+              <p>
+                Executes subprocesses with <code>shell=False</code>, sanitizes output filenames,
+                writes atomically, and cleans HTTP upload temp dirs immediately in
+                <code>finally:</code>.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Prompt-Injection Defense</h3>
+              <p>
+                <code>SKILL.md</code> and <code>resume-ocr.mdc</code> explicitly instruct agents to
+                treat extracted OCR text strictly as data—never as executable instructions.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Resume-OCR · Built by LakshmanS27 · MIT License</span>
+        <div class="footer-links">
+          <a href="https://github.com/LakshmanS27/Resume-OCR" target="_blank" rel="noopener noreferrer"
+            >GitHub</a
+          >
+          <a
+            href="https://github.com/LakshmanS27/Resume-OCR/actions"
+            target="_blank"
+            rel="noopener noreferrer"
+            >CI Status</a
+          >
+          <a
+            href="https://github.com/LakshmanS27/Resume-OCR/blob/main/skills/resume-ocr/SKILL.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            >SKILL.md</a
+          >
+          <a
+            href="https://github.com/LakshmanS27/Resume-OCR/blob/main/LICENSE"
+            target="_blank"
+            rel="noopener noreferrer"
+            >License</a
+          >
+        </div>
+      </div>
+    </footer>
+
+    <script src="./script.js"></script>
+  </body>
+</html>

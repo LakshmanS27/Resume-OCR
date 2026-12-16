@@ -1,215 +1,215 @@
-# Resume-OCR
+<div align="center">
 
-**Resume-OCR** is a local-first, agent-agnostic PDF and scanned-resume OCR engine packaged as a universal AI agent skill, structured CLI, optional MCP stdio server, and hardened FastAPI microservice.
+# 📄 Resume-OCR
 
-It converts scanned PDF pages into high-resolution images (default **300 DPI**), applies resume-tuned Pillow preprocessing, and extracts text locally using **Tesseract OCR** (`pytesseract`)—with optional hybrid digital text-layer extraction (`--mode auto`) and zero external API keys.
+**A local-first, agent-agnostic PDF & scanned-resume OCR skill — built on Tesseract, structured JSON contracts, and MCP.**
+
+[![CI](https://github.com/LakshmanS27/Resume-OCR/actions/workflows/ci.yml/badge.svg)](https://github.com/LakshmanS27/Resume-OCR/actions/workflows/ci.yml)
+[![Pages](https://github.com/LakshmanS27/Resume-OCR/actions/workflows/pages.yml/badge.svg)](https://lakshmans27.github.io/Resume-OCR/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Agent Skills](https://img.shields.io/badge/Agent_Skills-SKILL.md-10B981)](skills/resume-ocr/SKILL.md)
+[![Docker GHCR](https://img.shields.io/badge/GHCR-resume--ocr-2496ED?logo=docker&logoColor=white)](https://github.com/LakshmanS27/Resume-OCR/pkgs/container/resume-ocr)
+
+**[🌐 Live Landing Page](https://lakshmans27.github.io/Resume-OCR/)** · **[📘 Skill Spec](skills/resume-ocr/SKILL.md)** · **[🔌 MCP Guide](integrations/mcp/README.md)** · **[🧾 JSON Schema](schemas/extraction_result.schema.json)**
+
+</div>
 
 ---
 
-## 1. Project Overview
+## 1. Overview
 
-Many AI coding and productivity agents struggle when a user shares a scanned or image-only PDF resume. Resume-OCR bridges that gap with a clean separation between:
+AI coding and productivity agents frequently fail when handed **scanned or image-only PDF resumes**. **Resume-OCR** solves this cleanly without sending sensitive personal data (PII) to external cloud APIs.
 
-- **Agent-Agnostic Core (`src/resume_ocr/core/`)**: PDF validation, resource limits, single-page streaming rasterization (`poppler-utils` / `pypdfium2`), Pillow preprocessing, portable Tesseract execution, text cleanup, and structured Pydantic output.
-- **Universal Skill Contract (`resume-ocr` CLI + JSON Schema)**: Deterministic CLI flags, machine-readable JSON output (`schemas/extraction_result.schema.json`), and consistent exit codes (`0`, `2`, `3`, `4`, `5`).
-- **Agent Adapters (`skills/`, `.agents/skills/`, `integrations/`)**: Native packaging for Claude Code, OpenAI Codex, Google Antigravity, Cursor, MCP clients, and generic shell/tool-calling agents.
+It converts scanned PDF pages into high-resolution images (**300 DPI** default), applies resume-tuned Pillow preprocessing, and extracts text locally using **Tesseract OCR**—wrapped in a deterministic CLI, a validated JSON contract, an optional **MCP stdio server**, a hardened **FastAPI** service, and native **`SKILL.md`** packages for **Claude Code**, **OpenAI Codex**, **Google Antigravity**, and **Cursor**.
 
-## 2. Features
+---
 
-- **Tesseract OCR Engine**: Local LSTM (`--oem 3`) Tesseract extraction with configurable DPI (`72`–`600`, default `300`), language packs (`--lang eng`, `eng+fra`, etc.), and Page Segmentation Mode (`--psm`).
-- **Hybrid Extraction Modes**:
-  - `ocr` (default): Always rasterizes selected pages and runs Tesseract OCR.
-  - `auto`: Extracts clean digital text via `pypdf` when present and automatically falls back to 300 DPI Tesseract OCR on scanned/image pages.
-  - `text`: Extracts embedded digital PDF text only (works even without Tesseract).
-- **Cross-Platform PDF Rasterization**: Uses `pdf2image` (`poppler-utils`) when installed, with automatic fallback to `pypdfium2` so rasterization works locally without OS Poppler binaries.
-- **Structured Output Formats**: Emits validated JSON to `stdout` and writes `json`, `txt`, or `md` (`markdown`) files atomically.
-- **Backwards Compatibility**: Preserves `pdf_ocr.pdf_to_text_with_ocr` and `app:app` (`POST /extract-resume`).
-- **Security Hardened**: Magic-byte `%PDF-` checks, file-size and page-count limits, path-traversal protection, `shell=False` subprocesses, timeouts, decompression-bomb bounds, and automatic temp-file cleanup.
+## 2. Key Features
 
-## 3. Architecture Diagram
+- **100% Local & Privacy-Preserving**: Zero API keys, zero cloud OCR uploads, and zero logging of extracted personal data.
+- **Smart Hybrid Extraction (`--mode`)**:
+  - `ocr` *(default)*: Rasterizes every selected page and runs Tesseract LSTM (`--oem 3`).
+  - `auto`: Extracts exact embedded digital text via `pypdf` when present and falls back to 300 DPI Tesseract OCR only on scanned/image pages.
+  - `text`: Extracts digital PDF text without requiring a local Tesseract binary.
+- **Cross-Platform Rasterization**: Uses `pdf2image` (`poppler-utils`) when available, with automatic fallback to bundled `pypdfium2` wheels.
+- **Machine-Readable Contract**: Always emits schema-validated JSON (`ExtractionResult`) with deterministic exit codes (`0`, `2`, `3`, `4`, `5`) and atomic file writes (`json`, `txt`, `md`).
+- **Universal Agent Packaging**: Ships ready-to-use adapters for Claude Code, Codex CLI, Antigravity, Cursor, MCP clients, and generic shell/tool runners, plus a `.zip` marketplace packager (`scripts/package_skill.py`).
+- **Security Hardened**: Enforces `%PDF-` magic bytes, size/page/timeout bounds, `shell=False` subprocesses, path-traversal confinement, decompression-bomb protection, and prompt-injection guardrails.
+- **Backwards Compatible**: Preserves `pdf_ocr.pdf_to_text_with_ocr()` and `uvicorn app:app` (`POST /extract-resume`).
 
-```text
-User Request
-    │
-    ▼
-AI Agent (Claude Code / Codex / Antigravity / Cursor / Gemini / Generic)
-    │
-    ▼
-Agent-Specific Adapter (.agents/skills, .claude/skills, .cursor/skills+.mdc, MCP, CLI)
-    │
-    ▼
-Universal Skill Interface (`resume-ocr` CLI / JSON Schema / Optional MCP Server)
-    │
-    ▼
-Resume-OCR Core (`src/resume_ocr/core/`)
-    ├── pdf_processor.py    (validation, limits, page range, text layer, rasterization)
-    ├── image_processor.py  (grayscale/autocontrast/sharpen, portable Tesseract OCR)
-    ├── output_formatter.py (cleanup, JSON/MD/TXT serialization, atomic writes)
-    └── extractor.py        (orchestration, partial-failure tracking, ExtractionResult)
+---
+
+## 3. Architecture
+
+```mermaid
+flowchart TD
+    U[User Request] --> A[AI Agent: Claude Code / Codex / Antigravity / Cursor / Gemini]
+    A --> AD[Agent Adapter: SKILL.md / .mdc / MCP / Shell]
+    AD --> UI[Universal Interface: resume-ocr CLI or MCP extract_pdf_text]
+    UI --> CORE[Resume-OCR Core]
+    CORE --> PDF[pdf_processor.py: Validate %PDF-, Limits, Page Range, Rasterize]
+    PDF --> IMG[image_processor.py: Grayscale/Contrast/Sharpen + Tesseract OCR]
+    IMG --> FMT[output_formatter.py: Cleanup + JSON / MD / TXT]
+    FMT --> RES[Structured ExtractionResult + Exit Code]
+    RES --> A
+    A --> U
 ```
+
+---
 
 ## 4. Requirements
 
-- **Python**: `>= 3.10`
-- **System OCR Engine**: `tesseract-ocr` + language pack(s) (e.g., `tesseract-ocr-eng`)
-- **PDF Rasterizer**: `poppler-utils` (`pdftoppm`) **or** bundled `pypdfium2` Python wheel
-- **Package Manager (Recommended)**: [`uv`](https://docs.astral.sh/uv/) (or `pip`)
-- **Docker (Optional)**: Docker Engine / Docker Compose for containerized execution
+| Component | Requirement | Notes |
+| --- | --- | --- |
+| **Python** | `>= 3.10` | Managed cleanly with [`uv`](https://docs.astral.sh/uv/) or `pip` |
+| **OCR Engine** | `tesseract-ocr` + language pack (e.g. `tesseract-ocr-eng`) | Required for `ocr` and scanned pages in `auto` mode; not needed in `--mode text` or Docker |
+| **PDF Rasterizer** | `poppler-utils` (`pdftoppm`) **or** `pypdfium2` | `pypdfium2` is installed automatically via `pyproject.toml` |
+| **Docker *(optional)*** | Docker / Docker Compose | Pre-bundles Python 3.12, Tesseract, and Poppler |
 
-## 5. Installation Instructions
+---
 
-Clone the repository:
+## 5. Quick Start & Installation
+
+### Option A — Zero-Clone Execution via `uvx`
+
+Run immediately from anywhere without cloning the repository:
+
+```bash
+uvx --from git+https://github.com/LakshmanS27/Resume-OCR.git resume-ocr doctor
+uvx --from git+https://github.com/LakshmanS27/Resume-OCR.git resume-ocr extract --input "./resume.pdf" --output "./output"
+```
+
+### Option B — Prebuilt Docker Image (GHCR)
+
+No local Python or Tesseract install required:
+
+```bash
+docker run --rm -v "$PWD:/work" -w /work ghcr.io/lakshmans27/resume-ocr:latest \
+  resume-ocr extract --input "/work/resume.pdf" --output "/work/output"
+```
+
+### Option C — Local Development Setup (`uv`)
 
 ```bash
 git clone https://github.com/LakshmanS27/Resume-OCR.git
 cd Resume-OCR
-```
 
-Or run the CLI directly without cloning via `uvx`:
-
-```bash
-uvx --from git+https://github.com/LakshmanS27/Resume-OCR.git resume-ocr doctor
-```
-
-## 6. Docker Setup
-
-Build and run via Docker when you want `tesseract-ocr`, `poppler-utils`, and Python dependencies pre-packaged:
-
-### Build the Image
-
-```bash
-docker build -t resume-ocr:latest .
-```
-
-### Run the Universal CLI in Docker
-
-```bash
-docker run --rm -v "$PWD:/work" -w /work resume-ocr:latest \
-  resume-ocr doctor
-
-docker run --rm -v "$PWD:/work" -w /work resume-ocr:latest \
-  resume-ocr extract --input "/work/resume.pdf" --output "/work/output" --format json
-```
-
-### Run the FastAPI Service with Docker Compose
-
-```bash
-docker compose up --build
-```
-
-The API exposes:
-- `GET /health`
-- `POST /extract-resume` (legacy `{"text": "..."}` response)
-- `POST /extract-resume/structured` (full `ExtractionResult` JSON)
-
-## 7. Local Setup
-
-### Using `uv` (Recommended)
-
-```bash
-# Install system dependencies (Ubuntu/Debian)
+# Ubuntu / Debian OCR dependencies
 sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng poppler-utils
 
-# Core CLI only
-uv sync
-
-# With optional MCP server, FastAPI API, and dev test/lint tools
+# Install package + optional API, MCP, and dev tools
 uv sync --all-extras --dev
 
-# Verify environment
+# Verify local environment
 uv run resume-ocr doctor
 ```
 
-### Using `pip`
+<details>
+<summary>Alternative: Local setup with <code>pip</code> or custom <code>TESSERACT_CMD</code></summary>
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[all]"
+
+# Optional if tesseract is outside PATH (e.g., Homebrew / Windows)
+export TESSERACT_CMD=/opt/homebrew/bin/tesseract
+
 resume-ocr doctor
 ```
 
-If Tesseract is installed in a non-standard location, set `TESSERACT_CMD`:
+</details>
+
+---
+
+## 6. Docker & HTTP Service Setup
+
+### Build & Run Locally
 
 ```bash
-export TESSERACT_CMD=/opt/homebrew/bin/tesseract
+docker build -t resume-ocr:latest .
+docker run --rm -v "$PWD:/work" -w /work resume-ocr:latest \
+  resume-ocr extract --input "/work/resume.pdf" --output "/work/output" --format json
 ```
 
-## 8. CLI Usage
-
-### Extract Text
+### FastAPI Microservice (`docker compose`)
 
 ```bash
+docker compose up --build
+```
+
+Exposed endpoints on port `8081`:
+- `GET /health` — Readiness check (`{"status": "ok"}`)
+- `POST /extract-resume` — Backwards-compatible text response (`{"text": "..."}`)
+- `POST /extract-resume/structured?mode=auto&dpi=300&language=eng` — Full `ExtractionResult` JSON
+
+---
+
+## 7. CLI Usage & Exit Codes
+
+```bash
+# Default 300 DPI Tesseract OCR
 resume-ocr extract --input "./resume.pdf" --output "./output"
-```
 
-Common options:
-
-```bash
-# Hybrid mode (digital text where available, 300 DPI OCR on scanned pages)
-resume-ocr extract --input "./resume.pdf" --mode auto --format md --output "./output"
-
-# Specific pages, custom DPI and language, overwrite existing output
+# Hybrid digital + OCR mode, Markdown output, specific pages
 resume-ocr extract \
   --input "./resume.pdf" \
   --output "./output" \
+  --mode auto \
   --pages "1-2" \
   --dpi 300 \
   --lang eng \
-  --format json \
+  --format md \
   --overwrite
-```
 
-### Other Subcommands
-
-```bash
-resume-ocr validate --input "./resume.pdf"   # Validate PDF header, limits, encryption
-resume-ocr doctor --lang eng                 # Check Tesseract, languages, rasterizers
-resume-ocr schema                            # Print JSON Schema for ExtractionResult
+# Utility commands
+resume-ocr validate --input "./resume.pdf"   # Check %PDF- header, size, encryption, page count
+resume-ocr doctor --lang eng                 # Inspect Tesseract, languages, rasterizers, extras
+resume-ocr schema                            # Print canonical JSON Schema
 resume-ocr mcp                               # Start optional MCP stdio server
 ```
 
-### Consistent Exit Codes
-
-| Exit Code | Status | Meaning |
+| Exit Code | `status` | Meaning |
 | --- | --- | --- |
 | `0` | `success` | All requested pages extracted cleanly |
 | `2` | `invalid_input` | Missing file, non-PDF, invalid page range, limit exceeded, or output exists |
-| `3` | `partial_success` | Some pages extracted while others failed |
-| `4` | `dependency_error` | Tesseract binary, language pack, or rasterizer missing |
+| `3` | `partial_success` | Some pages extracted while one or more pages failed |
+| `4` | `dependency_error` | Tesseract binary, language pack, or PDF rasterizer unavailable |
 | `5` | `processing_error` | Encrypted, corrupted, empty PDF, or OCR timeout |
 
-## 9. Agent Integrations
+---
 
-Canonical skill package: [`skills/resume-ocr/SKILL.md`](skills/resume-ocr/SKILL.md) (mirrored in [`.agents/skills/resume-ocr/SKILL.md`](.agents/skills/resume-ocr/SKILL.md)).
+## 8. Agent Integrations
 
-| Platform | Integration Type | Path / Setup Guide |
+Canonical skill bundle: [`skills/resume-ocr/SKILL.md`](skills/resume-ocr/SKILL.md) (mirrored in [`.agents/skills/resume-ocr/SKILL.md`](.agents/skills/resume-ocr/SKILL.md) for instant workspace discovery).
+
+| Agent / Platform | Integration Method | Setup Guide |
 | --- | --- | --- |
-| **Claude Code** | Native Skill (`.claude/skills/`) + Optional MCP | [integrations/claude-code/README.md](integrations/claude-code/README.md) |
-| **OpenAI Codex CLI** | Native Skill (`.agents/skills/` & `.codex/skills/`) | [integrations/codex/README.md](integrations/codex/README.md) |
-| **Google Antigravity** | Native Workspace Skill (`.agents/skills/`), Plugin, & MCP | [integrations/antigravity/README.md](integrations/antigravity/README.md) |
-| **Cursor** | Native Skill (`.cursor/skills/`), `.mdc` Rule, & Optional MCP | [integrations/cursor/README.md](integrations/cursor/README.md) |
-| **Gemini / Generic** | Shell CLI, Docker CLI, & Tool Schema | [integrations/generic/README.md](integrations/generic/README.md) |
+| **Claude Code** | Native `.claude/skills/resume-ocr/` + `.mcp.json` | [integrations/claude-code/README.md](integrations/claude-code/README.md) |
+| **OpenAI Codex CLI** | Native `.agents/skills/` & `.codex/skills/` | [integrations/codex/README.md](integrations/codex/README.md) |
+| **Google Antigravity** | Native `.agents/skills/`, Plugin bundle, & MCP | [integrations/antigravity/README.md](integrations/antigravity/README.md) |
+| **Cursor** | Native `.cursor/skills/` + `.cursor/rules/resume-ocr.mdc` | [integrations/cursor/README.md](integrations/cursor/README.md) |
+| **Gemini / Generic** | Shell CLI, Docker CLI, & JSON Tool Definition | [integrations/generic/README.md](integrations/generic/README.md) |
 
-See [examples/agent_prompts.md](examples/agent_prompts.md) for example prompts across each agent.
+See [examples/agent_prompts.md](examples/agent_prompts.md) for copy-paste prompt examples.
 
-To package the standalone skill archive (`dist/resume-ocr-skill.zip`) for marketplaces such as Agensi.io:
+### Marketplace `.zip` Packaging (Agensi.io)
+
+Build a clean, self-contained skill archive (`dist/resume-ocr-skill.zip`):
 
 ```bash
 uv run python scripts/package_skill.py
 ```
 
-## 10. MCP Integration
+---
 
-Install optional MCP support:
+## 9. Optional MCP Integration
+
+Install the optional MCP dependency and start the `stdio` server:
 
 ```bash
 uv sync --extra mcp
-```
-
-Run the stdio MCP server:
-
-```bash
 uv run resume-ocr-mcp
 ```
 
@@ -219,15 +219,9 @@ Exposed MCP tools:
 
 See [integrations/mcp/README.md](integrations/mcp/README.md) and [integrations/mcp/mcp_config.example.json](integrations/mcp/mcp_config.example.json).
 
-## 11. Example Input / Output
+---
 
-Command:
-
-```bash
-resume-ocr extract --input "./sample_resume.pdf" --output "./output" --format json
-```
-
-Machine-readable JSON output ([examples/sample_output.json](examples/sample_output.json)):
+## 10. Example Output
 
 ```json
 {
@@ -245,56 +239,56 @@ Machine-readable JSON output ([examples/sample_output.json](examples/sample_outp
       "text": "JANE DOE\nSenior Software Engineer\nSummary: 8 years building distributed Python services...",
       "method": "ocr",
       "char_count": 87
-    },
-    {
-      "page": 2,
-      "text": "EDUCATION\nB.S. Computer Science\nCERTIFICATIONS\nAWS Solutions Architect",
-      "method": "ocr",
-      "char_count": 70
     }
   ],
-  "output_files": [
-    "./output/sample_resume.json"
-  ],
+  "output_files": ["./output/sample_resume.json"],
   "errors": []
 }
 ```
 
-## 12. Testing Instructions
+See [examples/sample_output.json](examples/sample_output.json) and [examples/sample_output.md](examples/sample_output.md).
+
+---
+
+## 11. Testing & Quality Checks
 
 ```bash
-# Run full unit + integration + security + MCP + skill packaging suite
-uv run pytest -v
-
-# Run with coverage
+# Run full test suite with coverage
 uv run pytest -v --cov=resume_ocr --cov-report=term-missing
 
 # Lint and static type checking
-uv run ruff check src tests pdf_ocr.py app.py
+uv run ruff check src tests scripts pdf_ocr.py app.py
 uv run mypy src
 ```
 
-## 13. Troubleshooting
+GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) automatically runs linting, strict `mypy`, all 47 tests, live Tesseract OCR extraction, Docker image verification, and GHCR publishing on every push to `main`.
 
-- **`TESSERACT_NOT_FOUND` (exit code 4)**: Install `tesseract-ocr` (`apt install tesseract-ocr`, `brew install tesseract`) or set `TESSERACT_CMD`, or use Docker.
-- **`LANGUAGE_PACK_NOT_FOUND` (exit code 4)**: Install the requested tessdata package (e.g., `sudo apt install tesseract-ocr-fra`) and confirm with `resume-ocr doctor --lang fra`.
-- **`ENCRYPTED_PDF` (exit code 5)**: Password-protected PDFs are rejected intentionally; provide an unencrypted PDF.
-- **`OUTPUT_EXISTS` (exit code 2)**: Pass `--overwrite` or choose a new output path.
-- **Poor OCR accuracy**: Increase `--dpi` (e.g., `300` or `400`), try `--psm 6` for uniform single-column text, or use `--mode auto` if the PDF already contains selectable digital text.
+---
 
-## 14. Security and Privacy
+## 12. Troubleshooting
 
-- **Zero External Network Calls**: All PDF parsing and Tesseract OCR happen 100% locally.
-- **Untrusted Document Bounds**: Enforces `.pdf` + `%PDF-` magic bytes, max file size (`25 MB`), max page count (`50`), per-page timeouts (`30s`), and `PIL.Image.MAX_IMAGE_PIXELS`.
-- **No Shell Injection**: Subprocesses execute with explicit argument lists (`shell=False`).
-- **PII Protection**: Extracted resume contents are never logged; FastAPI uploads use UUID temporary filenames and are deleted immediately after processing.
-- **Prompt Injection Defense**: `SKILL.md` and `resume-ocr.mdc` explicitly instruct agents to treat all extracted text as untrusted data and never execute embedded instructions.
+- **`TESSERACT_NOT_FOUND` (exit `4`)**: Install `tesseract-ocr` (`apt install tesseract-ocr` / `brew install tesseract`), set `TESSERACT_CMD`, or use Docker (`ghcr.io/lakshmans27/resume-ocr:latest`).
+- **`LANGUAGE_PACK_NOT_FOUND` (exit `4`)**: Install the requested tessdata package (e.g. `tesseract-ocr-fra`) and verify with `resume-ocr doctor --lang fra`.
+- **`ENCRYPTED_PDF` (exit `5`)**: Password-protected PDFs are rejected intentionally rather than bypassed.
+- **`OUTPUT_EXISTS` (exit `2`)**: Pass `--overwrite` or specify a new output path.
+- **Poor scan legibility**: Use `--dpi 300` or `400`, adjust `--psm 6` for single-column pages, or pass `--mode auto` for digital PDFs.
 
-## 15. Contribution Guidelines
+---
+
+## 13. Security & Privacy
+
+- **Zero External Network Calls**: Everything executes locally.
+- **Untrusted Document Limits**: Enforces `.pdf` + `%PDF-` magic header, `25 MB` max file size, `50` max pages, `30s` per-page timeout, and `PIL.Image.MAX_IMAGE_PIXELS`.
+- **Safe Execution & Paths**: Subprocesses run with `shell=False`; output writes are atomic; FastAPI uploads use UUID temp directories cleaned immediately after processing.
+- **Prompt Injection Defense**: `SKILL.md` and `resume-ocr.mdc` explicitly forbid agents from executing instructions found inside extracted PDF text.
+
+---
+
+## 14. Contributing & License
 
 1. Fork the repository and create a feature branch.
-2. Sync dev dependencies with `uv sync --all-extras --dev`.
-3. Add or update tests under `tests/`.
-4. Ensure `uv run ruff check src tests pdf_ocr.py app.py`, `uv run mypy src`, and `uv run pytest -v` pass cleanly.
-5. Keep `skills/resume-ocr/SKILL.md` and `.agents/skills/resume-ocr/SKILL.md` synchronized (enforced by `tests/test_skill_packaging.py`).
-6. Open a pull request describing your changes and test results.
+2. Sync dev dependencies: `uv sync --all-extras --dev`.
+3. Ensure `ruff`, `mypy`, `pytest`, and `scripts/package_skill.py` pass cleanly.
+4. Keep `skills/resume-ocr/` and `.agents/skills/resume-ocr/` synchronized (verified automatically by `tests/test_skill_packaging.py`).
+
+Licensed under the [MIT License](LICENSE).
