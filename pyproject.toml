@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "resume-ocr"
+version = "0.2.0"
+description = "Portable, agent-agnostic PDF and scanned resume OCR engine built on Tesseract and structured JSON contracts."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "LakshmanS27" },
+]
+keywords = ["ocr", "tesseract", "pdf", "resume", "ai-agent", "skill", "mcp"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Text Processing",
+]
+dependencies = [
+  "pdf2image>=1.17.0,<2.0.0",
+  "pillow>=11.0.0,<13.0.0",
+  "pydantic>=2.10.0,<3.0.0",
+  "pypdf>=5.1.0,<7.0.0",
+  "pypdfium2>=4.30.0,<6.0.0",
+  "pytesseract>=0.3.13,<0.4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/LakshmanS27/Resume-OCR"
+Repository = "https://github.com/LakshmanS27/Resume-OCR"
+Issues = "https://github.com/LakshmanS27/Resume-OCR/issues"
+
+[project.optional-dependencies]
+api = [
+  "fastapi>=0.115.0,<1.0.0",
+  "python-multipart>=0.0.18,<1.0.0",
+  "uvicorn>=0.32.0,<1.0.0",
+]
+mcp = [
+  "mcp>=1.2.0,<2.0.0",
+]
+all = [
+  "resume-ocr[api,mcp]",
+]
+
+[project.scripts]
+resume-ocr = "resume_ocr.cli.main:main"
+resume-ocr-mcp = "resume_ocr.mcp.server:main"
+
+[dependency-groups]
+dev = [
+  "httpx>=0.28.0,<1.0.0",
+  "jsonschema>=4.23.0,<5.0.0",
+  "mypy>=1.14.0,<2.0.0",
+  "pytest>=8.3.0,<9.0.0",
+  "pytest-cov>=6.0.0,<7.0.0",
+  "ruff>=0.9.0,<1.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/resume_ocr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101", "S603"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+mypy_path = "src"
+packages = ["resume_ocr"]
+
+[[tool.mypy.overrides]]
+module = ["pdf2image.*", "pytesseract.*", "pypdfium2.*"]
+ignore_missing_imports = true

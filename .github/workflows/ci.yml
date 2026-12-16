@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-type-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system OCR dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            tesseract-ocr \
+            tesseract-ocr-eng \
+            poppler-utils
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python and sync dependencies
+        run: |
+          uv python install 3.12
+          uv sync --all-extras --dev
+
+      - name: Lint with ruff
+        run: uv run ruff check src tests scripts pdf_ocr.py app.py
+
+      - name: Type check with mypy
+        run: uv run mypy src
+
+      - name: Run unit and integration tests
+        run: uv run pytest -v --cov=resume_ocr --cov-report=term-missing
+
+      - name: Build skill archive and verify contents
+        run: uv run python scripts/package_skill.py
+
+      - name: Verify CLI doctor and real Tesseract OCR smoke check
+        run: |
+          uv run resume-ocr doctor
+          uv run python -c "
+          import json
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          from resume_ocr.cli.main import main
+          img = Image.new('RGB', (1200, 300), 'white')
+          ImageDraw.Draw(img).text((40, 80), 'JANE DOE SENIOR ENGINEER', fill='black')
+          pdf = Path('/tmp/ci_smoke.pdf')
+          img.save(pdf, 'PDF', resolution=150.0)
+          out = Path('/tmp/ci_out')
+          assert main(['extract', '--input', str(pdf), '--output', str(out), '--mode', 'ocr']) == 0
+          data = json.loads((out / 'ci_smoke.json').read_text())
+          assert data['status'] == 'success'
+          assert data['processed_pages'] == 1
+          "
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t resume-ocr:ci .
+
+      - name: Verify container CLI doctor and live scanned PDF extraction
+        run: |
+          docker run --rm resume-ocr:ci resume-ocr doctor
+          python3 -c "
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          img = Image.new('RGB', (1000, 250), 'white')
+          ImageDraw.Draw(img).text((40, 60), 'DOCKER SMOKE TEST', fill='black')
+          Path('/tmp/docker_test').mkdir(exist_ok=True)
+          img.save('/tmp/docker_test/sample.pdf', 'PDF', resolution=150.0)
+          " || true
+          docker run --rm resume-ocr:ci python -c "
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          from resume_ocr.cli.main import main
+          img = Image.new('RGB', (1000, 250), 'white')
+          ImageDraw.Draw(img).text((40, 60), 'DOCKER SMOKE TEST', fill='black')
+          pdf = Path('/tmp/docker_smoke.pdf')
+          img.save(pdf, 'PDF', resolution=150.0)
+          assert main(['extract', '--input', str(pdf), '--mode', 'ocr']) == 0
+          "
+
+  docker-publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint-type-test, docker-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push GHCR container image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/lakshmans27/resume-ocr:latest
+            ghcr.io/lakshmans27/resume-ocr:${{ github.sha }}

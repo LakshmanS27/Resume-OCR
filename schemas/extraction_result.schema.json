@@ -1,0 +1,178 @@
+{
+  "$defs": {
+    "ExtractionErrorItem": {
+      "description": "Structured error detail for failed extraction or per-page errors.",
+      "properties": {
+        "page": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1-based page number if page-specific, or null for document-level errors.",
+          "title": "Page"
+        },
+        "code": {
+          "description": "Machine-readable error identifier.",
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "description": "Human-readable diagnostic message.",
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ExtractionErrorItem",
+      "type": "object"
+    },
+    "PageResult": {
+      "description": "Extracted text and metadata for a single PDF page.",
+      "properties": {
+        "page": {
+          "description": "1-based page number.",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "text": {
+          "description": "Cleaned text extracted from the page.",
+          "title": "Text",
+          "type": "string"
+        },
+        "method": {
+          "default": "ocr",
+          "description": "Extraction method used for this page ('ocr' or 'pdf_text').",
+          "enum": [
+            "ocr",
+            "pdf_text"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "char_count": {
+          "default": 0,
+          "description": "Character count of extracted text.",
+          "minimum": 0,
+          "title": "Char Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "text"
+      ],
+      "title": "PageResult",
+      "type": "object"
+    }
+  },
+  "description": "Canonical machine-readable output contract for Resume-OCR.",
+  "properties": {
+    "status": {
+      "description": "Overall extraction status: 'success', 'partial_success', 'invalid_input', or 'error'.",
+      "enum": [
+        "success",
+        "partial_success",
+        "invalid_input",
+        "error"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "input_file": {
+      "description": "Input PDF filename (sanitized basename).",
+      "title": "Input File",
+      "type": "string"
+    },
+    "total_pages": {
+      "default": 0,
+      "description": "Total pages in the input PDF.",
+      "minimum": 0,
+      "title": "Total Pages",
+      "type": "integer"
+    },
+    "processed_pages": {
+      "default": 0,
+      "description": "Number of pages successfully extracted.",
+      "minimum": 0,
+      "title": "Processed Pages",
+      "type": "integer"
+    },
+    "output_format": {
+      "default": "json",
+      "description": "Requested output format.",
+      "enum": [
+        "json",
+        "txt",
+        "md"
+      ],
+      "title": "Output Format",
+      "type": "string"
+    },
+    "mode": {
+      "default": "ocr",
+      "description": "Extraction mode used.",
+      "enum": [
+        "ocr",
+        "auto",
+        "text"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "dpi": {
+      "default": 300,
+      "description": "Rasterization DPI used for OCR.",
+      "maximum": 600,
+      "minimum": 72,
+      "title": "Dpi",
+      "type": "integer"
+    },
+    "language": {
+      "default": "eng",
+      "description": "Tesseract language code(s).",
+      "title": "Language",
+      "type": "string"
+    },
+    "extracted_text": {
+      "description": "Ordered list of extracted page results.",
+      "items": {
+        "$ref": "#/$defs/PageResult"
+      },
+      "title": "Extracted Text",
+      "type": "array"
+    },
+    "output_files": {
+      "description": "Paths to written output files, if an output destination was provided.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Output Files",
+      "type": "array"
+    },
+    "errors": {
+      "description": "List of document-level or page-level errors.",
+      "items": {
+        "$ref": "#/$defs/ExtractionErrorItem"
+      },
+      "title": "Errors",
+      "type": "array"
+    }
+  },
+  "required": [
+    "status",
+    "input_file"
+  ],
+  "title": "ExtractionResult",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

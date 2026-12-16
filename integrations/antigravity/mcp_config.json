@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "resume-ocr": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "/absolute/path/to/Resume-OCR",
+        "--extra",
+        "mcp",
+        "resume-ocr-mcp"
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "status": "success",
+  "input_file": "sample_resume.pdf",
+  "total_pages": 2,
+  "processed_pages": 2,
+  "output_format": "json",
+  "mode": "ocr",
+  "dpi": 300,
+  "language": "eng",
+  "extracted_text": [
+    {
+      "page": 1,
+      "text": "JANE DOE\nSenior Software Engineer\nSummary: 8 years building distributed Python services...",
+      "method": "ocr",
+      "char_count": 87
+    },
+    {
+      "page": 2,
+      "text": "EDUCATION\nB.S. Computer Science\nCERTIFICATIONS\nAWS Solutions Architect",
+      "method": "ocr",
+      "char_count": 70
+    }
+  ],
+  "output_files": [
+    "./output/sample_resume.json"
+  ],
+  "errors": []
+}
